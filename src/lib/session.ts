@@ -175,6 +175,38 @@ export function buildFullMockSession(config: Partial<PracticeConfig> = {}): Acti
   };
 }
 
+export function buildCuratedSession(
+  curated: {
+    id: string;
+    subjectIds: SubjectId[];
+    questionCount: number;
+    minutes: number;
+  },
+  config: Partial<PracticeConfig> = {},
+): ActiveSession {
+  const cfg = { ...DEFAULT_PRACTICE_CONFIG, ...config };
+  const pool = curated.subjectIds.flatMap((id) => questionsForSubject(id));
+  const count = resolveSessionSize(pool.length, curated.questionCount, cfg.allowQuestionReuse);
+  const picked = pickQuestions(pool, count, cfg.allowQuestionReuse);
+  const now = Date.now();
+  const timeLimitSec = curated.minutes * 60;
+  return {
+    id: `ses-${now}`,
+    type: 'curated',
+    subjectIds: curated.subjectIds,
+    chapterIds: [...new Set(picked.map((q) => q.chapterId))],
+    questionIds: picked.map((q) => q.id),
+    answers: Object.fromEntries(picked.map((q) => [q.id, null])),
+    flagged: {},
+    currentIndex: 0,
+    timed: true,
+    timeLimitSec,
+    startedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + timeLimitSec * 1000).toISOString(),
+    curatedId: curated.id,
+  };
+}
+
 export function formatDuration(sec: number) {
   const s = Math.max(0, Math.floor(sec));
   const m = Math.floor(s / 60);

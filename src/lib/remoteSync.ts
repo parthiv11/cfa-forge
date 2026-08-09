@@ -1,6 +1,6 @@
 import type { ProgressState } from '../types';
 import { STORAGE_KEY, normalizeProgress, PROGRESS_VERSION } from './progress';
-import { getSupabase, isSupabaseConfigured, PROGRESS_ROW_ID } from './supabase';
+import { getSupabase, isSupabaseConfigured, resolveProgressRowId } from './supabase';
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'offline' | 'error' | 'local-only';
 
@@ -10,7 +10,7 @@ const DISK_API = '/api/progress';
 
 export function activeBackend(): RemoteBackend {
   if (isSupabaseConfigured()) return 'supabase';
-  return 'disk'; // try local Vite disk API; may be offline on Vercel
+  return 'disk';
 }
 
 function ts(value?: string | null) {
@@ -19,7 +19,6 @@ function ts(value?: string | null) {
   return Number.isFinite(n) ? n : 0;
 }
 
-/** Prefer the newer of two progress snapshots. */
 export function pickNewerProgress(
   a: ProgressState | null,
   b: ProgressState | null,
@@ -84,14 +83,28 @@ async function fetchSupabaseProgress(): Promise<{
   updatedAt: string | null;
   progress: ProgressState | null;
   error?: string;
+  needsAuth?: boolean;
 }> {
   const sb = getSupabase();
   if (!sb) return { ok: false, updatedAt: null, progress: null, error: 'Supabase not configured' };
+  const {
+    data: { session },
+  } = await sb.auth.getSession();
+  if (!session) {
+    return {
+      ok: false,
+      updatedAt: null,
+      progress: null,
+      error: 'Sign in to sync progress to Supabase',
+      needsAuth: true,
+    };
+  }
+  const rowId = session.user.id;
   try {
     const { data, error } = await sb
       .from('user_progress')
       .select('updated_at, payload')
-      .eq('id', PROGRESS_ROW_ID)
+      .eq('id', rowId)
       .maybeSingle();
     if (error) return { ok: false, updatedAt: null, progress: null, error: error.message };
     if (!data) return { ok: true, updatedAt: null, progress: null };
@@ -114,16 +127,24 @@ async function pushSupabaseProgress(state: ProgressState): Promise<{
   ok: boolean;
   updatedAt?: string;
   error?: string;
+  needsAuth?: boolean;
 }> {
   const sb = getSupabase();
   if (!sb) return { ok: false, error: 'Supabase not configured' };
+  const rowId = await resolveProgressRowId();
+  const {
+    data: { session },
+  } = await sb.auth.getSession();
+  if (!session) {
+    return { ok: false, error: 'Sign in to sync progress to Supabase', needsAuth: true };
+  }
   const updatedAt = state.updatedAt || new Date().toISOString();
   try {
     const { data, error } = await sb
       .from('user_progress')
       .upsert(
         {
-          id: PROGRESS_ROW_ID,
+          id: rowId,
           updated_at: updatedAt,
           payload: { ...state, version: PROGRESS_VERSION, updatedAt },
         },
@@ -147,6 +168,7 @@ export async function fetchRemoteProgress(): Promise<{
   updatedAt: string | null;
   progress: ProgressState | null;
   error?: string;
+  needsAuth?: boolean;
 }> {
   if (isSupabaseConfigured()) {
     const r = await fetchSupabaseProgress();
@@ -161,6 +183,7 @@ export async function pushRemoteProgress(state: ProgressState): Promise<{
   backend: RemoteBackend;
   updatedAt?: string;
   error?: string;
+  needsAuth?: boolean;
 }> {
   if (isSupabaseConfigured()) {
     const r = await pushSupabaseProgress(state);

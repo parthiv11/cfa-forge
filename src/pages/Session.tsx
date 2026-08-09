@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import { getQuestion } from '../data/questions';
+import { getQuestion as getLocalQuestion } from '../data/questions';
+import { getRemoteQuestion } from '../lib/rmatom/adapters';
+
+function getQuestion(id: string) {
+  return getLocalQuestion(id) || getRemoteQuestion(id);
+}
 import {
   clearActiveSession,
   completeSession,
@@ -69,6 +74,7 @@ export function Session() {
       timed: active.timed,
       timeLimitSec: active.timeLimitSec,
       startedAt: active.startedAt,
+      curatedId: active.curatedId,
     });
     setProgress(loadProgress());
     navigate(`/results/${attempt.id}`);

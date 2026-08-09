@@ -35,7 +35,12 @@ export interface Question {
   topic?: string;
 }
 
-export type AttemptType = 'chapterwise' | 'subject_mock' | 'weekly' | 'full_mock';
+export type AttemptType =
+  | 'chapterwise'
+  | 'subject_mock'
+  | 'weekly'
+  | 'full_mock'
+  | 'curated';
 
 export interface AttemptAnswer {
   questionId: string;
@@ -59,6 +64,7 @@ export interface Attempt {
   timeLimitSec?: number;
   startedAt: string;
   completedAt: string;
+  curatedId?: string;
 }
 
 export interface ActiveSession {
@@ -74,29 +80,60 @@ export interface ActiveSession {
   timeLimitSec?: number;
   startedAt: string;
   expiresAt?: string;
+  curatedId?: string;
 }
 
 export interface PracticeConfig {
-  /** Questions per chapterwise practice set */
   chapterwiseQuestionCount: number;
-  /** Whether chapterwise sessions are timed */
   chapterwiseTimed: boolean;
-  /** Total minutes when chapterwise is timed */
   chapterwiseMinutes: number;
-  /** Questions per subject mock */
   subjectMockQuestionCount: number;
-  /** Total minutes for a subject mock */
   subjectMockMinutes: number;
-  /** Weekly curated test questions */
   weeklyQuestionCount: number;
-  /** Weekly curated test minutes */
   weeklyMinutes: number;
-  /** Full mock questions */
   fullMockQuestionCount: number;
-  /** Full mock minutes */
   fullMockMinutes: number;
-  /** If true, sample with replacement when bank is smaller than requested count */
   allowQuestionReuse: boolean;
+}
+
+export interface FlashcardSRS {
+  due: string;
+  intervalDays: number;
+  ease: number;
+  reps: number;
+  lapses: number;
+}
+
+export interface WorkspaceDoc {
+  id: string;
+  name: string;
+  text: string;
+  subjectId?: SubjectId | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VideoProgressEntry {
+  positionSec: number;
+  completed: boolean;
+  updatedAt: string;
+}
+
+export interface StudyTask {
+  id: string;
+  title: string;
+  dueDate: string;
+  done: boolean;
+  subjectId?: SubjectId | null;
+  kind: 'practice' | 'mock' | 'flashcards' | 'reading' | 'video' | 'other';
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'assistant' | 'system';
+  content: string;
+  createdAt: string;
+  citations?: string[];
 }
 
 export interface ProgressState {
@@ -111,12 +148,21 @@ export interface ProgressState {
   activeSession: ActiveSession | null;
   dark: boolean;
   practiceConfig: PracticeConfig;
-  /** Last chapterwise subject/chapter picks */
   lastPracticeSubjects: SubjectId[];
   lastPracticeChapters: string[];
-  /** Last subject mock selection */
   lastMockSubjectId: SubjectId | null;
+  lastCuratedId: string | null;
   sidebarCollapsed: boolean;
+  /** Spaced-repetition state keyed by question id */
+  flashcards: Record<string, FlashcardSRS>;
+  /** User notes / pasted reading text */
+  workspaceDocs: WorkspaceDoc[];
+  /** Video watch progress keyed by video id */
+  videoProgress: Record<string, VideoProgressEntry>;
+  /** Exam-date driven study plan tasks */
+  studyTasks: StudyTask[];
+  /** AI tutor thread */
+  chatMessages: ChatMessage[];
 }
 
 export interface DomainReadiness {
@@ -124,4 +170,14 @@ export interface DomainReadiness {
   name: string;
   score: number;
   band: 'strong' | 'average' | 'weak' | 'none';
+  answered: number;
+}
+
+export interface CuratedTest {
+  id: string;
+  name: string;
+  description: string;
+  subjectIds: SubjectId[];
+  questionCount: number;
+  minutes: number;
 }

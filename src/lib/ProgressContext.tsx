@@ -62,8 +62,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           setSyncStatus('synced');
           setSyncUpdatedAt(result.updatedAt || state.updatedAt);
           setSaveError(null);
+        } else if (result.needsAuth) {
+          setSyncStatus('offline');
+          setSaveError(null);
         } else if (!isSupabaseConfigured() && result.backend === 'disk') {
-          // Vercel / static host without disk API — browser-only is fine
           setSyncStatus('local-only');
         } else {
           setSyncStatus('error');
@@ -112,7 +114,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const remote = await fetchRemoteProgress();
     setSyncBackend(remote.backend);
     if (!remote.ok) {
-      if (!isSupabaseConfigured()) {
+      if (remote.needsAuth) {
+        setSyncStatus('offline');
+        setSaveError(remote.error || 'Sign in to sync');
+      } else if (!isSupabaseConfigured()) {
         setSyncStatus('local-only');
         setSaveError(null);
       } else {
@@ -148,11 +153,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       const remote = await fetchRemoteProgress();
       setSyncBackend(remote.backend);
       if (!remote.ok) {
-        if (!isSupabaseConfigured()) {
+        if (remote.needsAuth) {
+          setSyncStatus('offline');
+        } else if (!isSupabaseConfigured()) {
           setSyncStatus('local-only');
         } else {
           setSyncStatus('offline');
-          queueRemotePush(loadProgress());
         }
         return;
       }

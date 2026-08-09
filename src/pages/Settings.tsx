@@ -1,4 +1,6 @@
 import { useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { BRAND } from '../lib/brand';
 import { DEFAULT_PRACTICE_CONFIG, clampInt } from '../lib/config';
 import { questionBankStats } from '../data/questions';
 import {
@@ -9,14 +11,25 @@ import {
   updateProfile,
   updateProfileDraft,
 } from '../lib/progress';
+import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
+import { useLiveData } from '../lib/rmatom/LiveDataContext';
 
 export function Settings() {
   const { progress, setProgress, syncStatus, syncUpdatedAt, syncBackend, syncNow } = useProgress();
+  const { configured, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
+  const live = useLiveData();
   const cfg = progress.practiceConfig;
   const bank = questionBankStats();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authMsg, setAuthMsg] = useState<string | null>(null);
+  const [cloudEmail, setCloudEmail] = useState('');
+  const [cloudPassword, setCloudPassword] = useState('');
+  const [cloudToken, setCloudToken] = useState('');
+  const [cloudMsg, setCloudMsg] = useState<string | null>(null);
 
   function patch(patch: Partial<typeof cfg>) {
     setProgress(updatePracticeConfig(patch));
@@ -56,9 +69,201 @@ export function Settings() {
         <div className="page-kicker">Preferences</div>
         <h1 className="page-title">Settings</h1>
         <p className="page-sub">
-          Profile, exam date, practice defaults, and durable backups. With Supabase configured,
-          progress syncs to the cloud; otherwise local disk (dev) + this browser.
+          {BRAND.name} preferences, {BRAND.cloudLabel} login, progress backups, and practice defaults.
         </p>
+      </div>
+
+      <div className="card config-card" style={{ marginBottom: 16 }}>
+        <h3 className="card-title">{BRAND.cloudLabel}</h3>
+        <p className="muted" style={{ marginTop: 0 }}>
+          Connect your study account to load live subjects, mocks, videos, analytics, and AI inside{' '}
+          {BRAND.name}. Branding stays white-labeled — only your curriculum data is synced.
+        </p>
+        {live.liveEnabled && live.user ? (
+          <div>
+            <p>
+              Connected as <strong>{live.user.name}</strong> ({live.user.email})
+            </p>
+            <p className="muted">
+              Level {live.level} · exam {live.examSlug} · {live.subjects.length} subjects ·{' '}
+              {live.videos.length} videos loaded
+            </p>
+            <div className="config-row" style={{ marginTop: 10 }}>
+              <label className="config-label" htmlFor="cfa-level">
+                CFA level
+              </label>
+              <select
+                id="cfa-level"
+                className="config-input"
+                value={live.level}
+                onChange={(e) => live.setLevel(Number(e.target.value))}
+              >
+                <option value={1}>Level 1</option>
+                <option value={2}>Level 2</option>
+                <option value={3}>Level 3</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-ghost" onClick={() => void live.refresh()}>
+                Refresh data
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => void live.signOut().then(() => setCloudMsg('Disconnected'))}
+              >
+                Disconnect
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div className="config-row">
+              <label className="config-label" htmlFor="cloud-email">
+                Email
+              </label>
+              <input
+                id="cloud-email"
+                className="config-input"
+                type="email"
+                value={cloudEmail}
+                onChange={(e) => setCloudEmail(e.target.value)}
+                autoComplete="username"
+              />
+            </div>
+            <div className="config-row">
+              <label className="config-label" htmlFor="cloud-pass">
+                Password
+              </label>
+              <input
+                id="cloud-pass"
+                className="config-input"
+                type="password"
+                value={cloudPassword}
+                onChange={(e) => setCloudPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </div>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() =>
+                void live.signIn(cloudEmail, cloudPassword).then((r) =>
+                  setCloudMsg(r.error || `Connected to ${BRAND.cloudLabel}`),
+                )
+              }
+            >
+              Connect account
+            </button>
+            <details style={{ marginTop: 14 }}>
+              <summary className="muted">Advanced: paste access token</summary>
+              <textarea
+                className="config-input"
+                style={{ width: '100%', minHeight: 70, marginTop: 8 }}
+                value={cloudToken}
+                onChange={(e) => setCloudToken(e.target.value)}
+                placeholder="Bearer JWT from your study session"
+              />
+              <button
+                type="button"
+                className="btn btn-ghost"
+                style={{ marginTop: 8 }}
+                onClick={() =>
+                  void live.signInWithToken(cloudToken).then((r) =>
+                    setCloudMsg(r.error || 'Token accepted'),
+                  )
+                }
+              >
+                Use token
+              </button>
+            </details>
+          </div>
+        )}
+        {live.connecting && <p className="muted">Loading curriculum…</p>}
+        {live.error && <p className="muted">{live.error}</p>}
+        {cloudMsg && <p className="muted">{cloudMsg}</p>}
+      </div>
+
+      <div className="card config-card" style={{ marginBottom: 16 }}>
+        <h3 className="card-title">Account (Supabase Auth)</h3>
+        {!configured ? (
+          <p className="muted">
+            Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then run{' '}
+            <code>supabase/schema.sql</code> in the SQL editor.
+          </p>
+        ) : authLoading ? (
+          <p className="muted">Checking session…</p>
+        ) : user ? (
+          <div>
+            <p>
+              Signed in as <strong>{user.email}</strong>
+            </p>
+            <p className="muted">Progress row id = your user id (RLS).</p>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ marginTop: 8 }}
+              onClick={() => void signOut().then(() => setAuthMsg('Signed out'))}
+            >
+              Sign out
+            </button>
+          </div>
+        ) : (
+          <div className="config-card">
+            <div className="config-row">
+              <label className="config-label" htmlFor="auth-email">
+                Email
+              </label>
+              <input
+                id="auth-email"
+                className="config-input"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+              />
+            </div>
+            <div className="config-row">
+              <label className="config-label" htmlFor="auth-pass">
+                Password
+              </label>
+              <input
+                id="auth-pass"
+                className="config-input"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+              />
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  void signIn(email, password).then(async (r) => {
+                    setAuthMsg(r.error || 'Signed in');
+                    if (!r.error) await syncNow();
+                  })
+                }
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() =>
+                  void signUp(email, password, progress.userName).then((r) =>
+                    setAuthMsg(r.error || 'Check email to confirm (if enabled), then sign in.'),
+                  )
+                }
+              >
+                Create account
+              </button>
+            </div>
+          </div>
+        )}
+        {authMsg && <p className="muted">{authMsg}</p>}
       </div>
 
       <div className="card config-card" style={{ marginBottom: 16 }}>
@@ -180,7 +385,14 @@ export function Settings() {
       <div className="card config-card" style={{ marginTop: 16 }}>
         <h3 className="card-title">Question bank</h3>
         <p className="muted" style={{ margin: 0 }}>
-          {bank.total} original CFA Level I–style MCQs seeded locally across 10 subjects.
+          {bank.total} MCQs available ({bank.seeded} seeded · {bank.custom} custom in DB) across 10
+          subjects. Manage custom chapterwise items in Admin — stored in{' '}
+          {syncBackend === 'supabase' ? (
+            <code>custom_question_bank</code>
+          ) : (
+            <code>data/custom-questions.json</code>
+          )}
+          , not localStorage.
         </p>
         <label className="config-label" style={{ marginTop: 12 }}>
           <input
@@ -190,9 +402,14 @@ export function Settings() {
           />{' '}
           Reuse questions when the bank is smaller than the requested count
         </label>
-        <button type="button" className="btn btn-ghost" style={{ marginTop: 14 }} onClick={reset}>
-          Reset practice defaults
-        </button>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
+          <Link to="/admin" className="btn btn-ghost">
+            Open question admin
+          </Link>
+          <button type="button" className="btn btn-ghost" onClick={reset}>
+            Reset practice defaults
+          </button>
+        </div>
       </div>
 
       <div className="card config-card" style={{ marginTop: 16 }}>

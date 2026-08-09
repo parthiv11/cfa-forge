@@ -1,51 +1,31 @@
-# CFA Forge — Level 1 Workspace
+# CFA Forge — white-label CFA study workspace
 
-CFA Level I study app with progress in the browser plus optional **Supabase** cloud sync (recommended for Vercel).
+Branded as **CFA Forge** (configurable via env). Optional **Cloud curriculum** login loads live subjects, mocks, videos, analytics, and AI — upstream provider names stay out of the UI.
 
-## Progress storage
+## Connect live data
 
-1. **Supabase** (production) — when `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` are set  
-2. **Disk file** (local `npm run dev`) — `data/progress.json` via Vite persist API  
-3. **Browser localStorage** — fast cache  
-4. **Export JSON** — Settings → Export backup  
+1. Open **Settings → Cloud curriculum**
+2. Sign in with email/password **or** paste an access token
+3. Practice / Mocks / Videos / Performance / Search / Tutor / Knowledge Graph use live APIs when connected
 
-On load, the app picks the **newer** of browser vs remote and syncs both sides.
+```bash
+# optional branding
+VITE_BRAND_NAME=CFA Forge
+VITE_BRAND_SHORT=Forge
+VITE_BRAND_TAGLINE=CFA Workspace
+VITE_CLOUD_LABEL=Cloud curriculum
+# prefer Settings UI — do not commit tokens
+# VITE_RMATOM_TOKEN=
+```
 
-## Supabase setup (Vercel-friendly)
+## Local fallback
 
-1. Create a free project at [supabase.com](https://supabase.com)
-2. SQL Editor → run [`supabase/schema.sql`](supabase/schema.sql)
-3. Project Settings → API → copy **Project URL** and **anon public** key
-4. Copy `.env.example` → `.env.local` and fill in the values
-5. Same vars in Vercel → Project Settings → Environment Variables
-6. Deploy the `cfa-workspace` folder (framework: Vite)
+Without cloud login, the seeded MCQ bank and local analytics still work. Supabase Auth remains for progress sync.
 
-Top bar should show **Synced to Supabase** after the first save.
-
-## Run locally
+## Run
 
 ```bash
 cd cfa-workspace
 npm install
-cp .env.example .env.local   # optional; without it, uses disk + browser
 npm run dev
 ```
-
-Open `http://localhost:5173`.
-
-Standalone disk API (optional, without Vite):
-
-```bash
-npm run db
-```
-
-## Features
-
-- Home dashboard, Mock Tests (Weekly / Subject / Full), Chapterwise MCQs
-- Timed sessions with auto-save answers
-- Performance history
-- Settings: profile, defaults, Sync, Export / Import
-
-## Stack
-
-Vite + React + TypeScript + React Router + `@supabase/supabase-js` + Express persist middleware (local file DB).

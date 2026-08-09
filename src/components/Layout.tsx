@@ -1,5 +1,9 @@
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useEffect } from 'react';
+import { BRAND, documentTitle } from '../lib/brand';
+import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
+import { useLiveData } from '../lib/rmatom/LiveDataContext';
 import { setSidebarCollapsed, totals } from '../lib/progress';
 
 const MAIN_NAV = [
@@ -7,27 +11,58 @@ const MAIN_NAV = [
   { to: '/mocks', label: 'Mock Tests' },
   { to: '/practice', label: 'Chapterwise MCQs' },
   { to: '/performance', label: 'Performance' },
+  { to: '/search', label: 'Search' },
+  { to: '/admin', label: 'Admin' },
   { to: '/settings', label: 'Settings' },
 ] as const;
 
-function syncLabel(status: string, backend: string) {
+const MORE_NAV = [
+  { to: '/workspace', label: 'Workspace' },
+  { to: '/study-plan', label: 'Study Plan' },
+  { to: '/videos', label: 'Video Lectures' },
+] as const;
+
+const AI_NAV = [
+  { to: '/flashcards', label: 'Flashcards' },
+  { to: '/summary', label: 'Summary' },
+  { to: '/revision', label: 'Revision Sheet' },
+  { to: '/knowledge-graph', label: 'Knowledge Graph' },
+  { to: '/tutor', label: 'AI Tutor' },
+] as const;
+
+function syncLabel(
+  status: string,
+  backend: string,
+  authed: boolean,
+  live: boolean,
+  cloudUser: string | null,
+) {
+  if (live && cloudUser) return `${BRAND.cloudLabel} · ${cloudUser}`;
+  if (live) return `${BRAND.cloudLabel} connected`;
   const cloud = backend === 'supabase';
+  if (cloud && !authed && status !== 'synced') return 'Sign in to sync cloud';
   if (status === 'synced') return cloud ? 'Synced to Supabase' : 'Saved to disk DB';
-  if (status === 'syncing') return cloud ? 'Syncing to Supabase…' : 'Saving to disk…';
-  if (status === 'offline') return cloud ? 'Offline (Supabase unreachable)' : 'Browser only (disk offline)';
-  if (status === 'local-only') return 'Browser only · add Supabase for cloud';
-  if (status === 'error') return cloud ? 'Supabase sync failed' : 'Disk save failed';
+  if (status === 'syncing') return cloud ? 'Syncing…' : 'Saving…';
+  if (status === 'offline') return 'Offline / browser only';
+  if (status === 'local-only') return 'Browser only';
+  if (status === 'error') return 'Sync failed';
   return 'Progress saved locally';
 }
 
 export function Layout() {
   const { progress, setDark, setProgress, saveError, clearSaveError, syncStatus, syncBackend } =
     useProgress();
+  const { user } = useAuth();
+  const live = useLiveData();
   const { points } = totals(progress);
-  const initial = (progress.userName.trim()[0] || 'U').toUpperCase();
+  const initial = (progress.userName.trim()[0] || live.user?.name?.[0] || 'U').toUpperCase();
   const location = useLocation();
   const collapsed = progress.sidebarCollapsed;
   const inSession = location.pathname.startsWith('/session/');
+
+  useEffect(() => {
+    document.title = documentTitle();
+  }, []);
 
   function toggleSidebar() {
     setProgress(setSidebarCollapsed(!collapsed));
@@ -38,8 +73,8 @@ export function Layout() {
       <aside className="sidebar" aria-label="Main navigation">
         <div className="brand-row">
           <div className="brand">
-            <div className="brand-name">CFA Forge</div>
-            {!collapsed && <div className="brand-sub">CFA Workspace</div>}
+            <div className="brand-name">{BRAND.name}</div>
+            {!collapsed && <div className="brand-sub">{BRAND.tagline}</div>}
           </div>
           <button
             type="button"
@@ -65,20 +100,28 @@ export function Layout() {
         ))}
 
         {!collapsed && (
-          <details className="soon-details">
-            <summary className="nav-section-label soon-summary">More (soon)</summary>
-            {['Workspace', 'Study Plan', 'Video Lectures', 'Plans', 'Rewards'].map((label) => (
-              <button key={label} type="button" className="nav-item" disabled title="Coming soon">
+          <details className="soon-details" open>
+            <summary className="nav-section-label soon-summary">Study hub</summary>
+            {MORE_NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              >
                 <span className="nav-icon">•</span>
-                {label}
-              </button>
+                {item.label}
+              </NavLink>
             ))}
             <div className="nav-section-label">AI Tools</div>
-            {['Flashcards', 'Summary', 'Revision Sheet', 'Knowledge Graph'].map((label) => (
-              <button key={label} type="button" className="nav-item" disabled title="Coming soon">
+            {AI_NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => `nav-item${isActive ? ' active' : ''}`}
+              >
                 <span className="nav-icon">•</span>
-                {label}
-              </button>
+                {item.label}
+              </NavLink>
             ))}
           </details>
         )}
@@ -86,13 +129,13 @@ export function Layout() {
 
       <div className="main-column">
         <header className="topbar">
-          <div className="level-pill" title="CFA Level I">
-            Level 1
+          <div className="level-pill" title={`Level ${live.level}`}>
+            Level {live.level}
           </div>
           <div className="topbar-status" aria-live="polite">
             {progress.activeSession
-              ? `Session in progress · ${syncLabel(syncStatus, syncBackend)}`
-              : syncLabel(syncStatus, syncBackend)}
+              ? `Session · ${syncLabel(syncStatus, syncBackend, !!user, live.liveEnabled, live.user?.name || null)}`
+              : syncLabel(syncStatus, syncBackend, !!user, live.liveEnabled, live.user?.name || null)}
           </div>
           <div className="topbar-right">
             <span className="pts" title="Points from correct answers">

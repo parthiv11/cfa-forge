@@ -1,6 +1,8 @@
 import type { Question, SubjectId } from '../types';
+import { getCachedCustomQuestions } from '../lib/customBank';
+import { EXTRA_QUESTIONS } from './questionsExtra';
 
-export const QUESTIONS: Question[] = [
+const BASE_QUESTIONS: Question[] = [
   {
     "id": "q-001",
     "subjectId": "ethics",
@@ -4819,21 +4821,46 @@ export const QUESTIONS: Question[] = [
   }
 ];
 
+export const SEEDED_QUESTIONS: Question[] = [...BASE_QUESTIONS, ...EXTRA_QUESTIONS];
+
+/** @deprecated Prefer getAllQuestions() so admin custom items are included. */
+export const QUESTIONS: Question[] = SEEDED_QUESTIONS;
+
+function readCustom(): Question[] {
+  return getCachedCustomQuestions();
+}
+
+/** Seeded bank + admin custom overlays (custom id wins). */
+export function getAllQuestions(): Question[] {
+  const custom = readCustom();
+  if (!custom.length) return SEEDED_QUESTIONS;
+  const map = new Map<string, Question>();
+  for (const q of SEEDED_QUESTIONS) map.set(q.id, q);
+  for (const q of custom) map.set(q.id, q);
+  return [...map.values()];
+}
+
 export function getQuestion(id: string) {
-  return QUESTIONS.find((q) => q.id === id);
+  return getAllQuestions().find((q) => q.id === id);
 }
 
 export function questionsForChapters(chapterIds: string[]) {
   const set = new Set(chapterIds);
-  return QUESTIONS.filter((q) => set.has(q.chapterId));
+  return getAllQuestions().filter((q) => set.has(q.chapterId));
 }
 
 export function questionsForSubject(subjectId: SubjectId) {
-  return QUESTIONS.filter((q) => q.subjectId === subjectId);
+  return getAllQuestions().filter((q) => q.subjectId === subjectId);
 }
 
 export function questionBankStats() {
   const bySubject: Record<string, number> = {};
-  for (const q of QUESTIONS) bySubject[q.subjectId] = (bySubject[q.subjectId] || 0) + 1;
-  return { total: QUESTIONS.length, bySubject };
+  const all = getAllQuestions();
+  for (const q of all) bySubject[q.subjectId] = (bySubject[q.subjectId] || 0) + 1;
+  return {
+    total: all.length,
+    seeded: SEEDED_QUESTIONS.length,
+    custom: readCustom().length,
+    bySubject,
+  };
 }

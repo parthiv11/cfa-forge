@@ -1,5 +1,10 @@
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { getQuestion } from '../data/questions';
+import { getQuestion as getLocalQuestion } from '../data/questions';
+import { getRemoteQuestion } from '../lib/rmatom/adapters';
+
+function getQuestion(id: string) {
+  return getLocalQuestion(id) || getRemoteQuestion(id);
+}
 import { useProgress } from '../lib/ProgressContext';
 import { formatDuration } from '../lib/session';
 
