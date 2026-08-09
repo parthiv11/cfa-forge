@@ -74,6 +74,12 @@ export function Practice() {
         });
       } else {
         next.add(id);
+        const subject = SUBJECTS.find((s) => s.id === id);
+        setSelectedChapters((chs) => {
+          const c = new Set(chs);
+          subject?.chapters.forEach((ch) => c.add(ch.id));
+          return c;
+        });
       }
       return next;
     });
@@ -164,7 +170,12 @@ export function Practice() {
             <button
               type="button"
               className="btn btn-ghost btn-sm"
-              onClick={() => setSelectedSubjects(new Set(SUBJECTS.map((s) => s.id)))}
+              onClick={() => {
+                const allSubjects = new Set(SUBJECTS.map((s) => s.id));
+                const allChapters = new Set(SUBJECTS.flatMap((s) => s.chapters.map((c) => c.id)));
+                setSelectedSubjects(allSubjects);
+                setSelectedChapters(allChapters);
+              }}
             >
               Select all
             </button>{' '}

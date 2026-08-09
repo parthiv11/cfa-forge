@@ -31,8 +31,8 @@ export default function App() {
           <CustomBankProvider>
             <BrowserRouter>
               <Routes>
-                <Route path="login" element={<LoginPage />} />
-                <Route path="signup" element={<LoginPage />} />
+                <Route path="login" element={<LoginPage key="login" />} />
+                <Route path="signup" element={<LoginPage key="signup" />} />
                 <Route element={<RequireAuth />}>
                   <Route element={<Layout />}>
                     <Route index element={<Dashboard />} />

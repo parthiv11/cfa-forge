@@ -76,8 +76,9 @@ export function Session() {
       startedAt: active.startedAt,
       curatedId: active.curatedId,
     });
+    // Navigate before clearing so Session's missing-session redirect doesn't win the race.
+    navigate(`/results/${attempt.id}`, { replace: true });
     setProgress(loadProgress());
-    navigate(`/results/${attempt.id}`);
   }
 
   useEffect(() => {
@@ -130,8 +131,16 @@ export function Session() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [session?.currentIndex]);
 
-  if (!session || session.id !== id) {
+  if ((!session || session.id !== id) && !finishingRef.current) {
     return <Navigate to="/" replace />;
+  }
+
+  if (!session || session.id !== id) {
+    return (
+      <div className="page">
+        <p className="muted">Saving your results…</p>
+      </div>
+    );
   }
 
   const qid = session.questionIds[session.currentIndex];
