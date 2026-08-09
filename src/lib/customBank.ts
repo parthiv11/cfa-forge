@@ -259,11 +259,6 @@ export async function hydrateCustomBank(): Promise<{
 
   if (isSupabaseConfigured()) {
     remote = await fetchSupabaseBank();
-    // Fall back to disk when not signed in / table missing
-    if (!remote.ok || remote.needsAuth) {
-      const disk = await fetchDiskBank();
-      if (disk.ok) remote = disk;
-    }
   } else {
     remote = await fetchDiskBank();
   }
@@ -283,7 +278,6 @@ export async function hydrateCustomBank(): Promise<{
         updatedAt = push.updatedAt || updatedAt;
       }
     } else {
-      // DB already has data — drop stale browser cache
       clearLegacyLocalStorage();
     }
   }
@@ -308,20 +302,14 @@ export async function persistCustomQuestions(
   if (isSupabaseConfigured()) {
     const r = await pushSupabaseBank(normalized);
     if (r.ok) {
-      // Also mirror to disk when available (local durable backup)
-      void pushDiskBank(normalized);
       setCache(normalized, r.updatedAt || null);
       return { ok: true, updatedAt: r.updatedAt, backend: 'supabase' };
     }
-    // Fall through to disk if auth required or table missing
-    if (!r.needsAuth) {
-      const disk = await pushDiskBank(normalized);
-      if (disk.ok) {
-        setCache(normalized, disk.updatedAt || null);
-        return { ok: true, updatedAt: disk.updatedAt, backend: 'disk' };
-      }
-      return { ok: false, error: r.error || disk.error || 'Save failed', backend };
-    }
+    return {
+      ok: false,
+      error: r.error || 'Could not save question bank to database',
+      backend: 'supabase',
+    };
   }
 
   const disk = await pushDiskBank(normalized);

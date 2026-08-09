@@ -1,18 +1,18 @@
-# CFA Forge — white-label CFA study workspace
+# CFA Forge — cloud CFA study workspace
 
-Branded as **CFA Forge** (configurable via env). Sign in with email/password (Supabase) to sync progress and custom questions. Optional **Cloud curriculum** login loads live subjects, mocks, videos, analytics, and AI.
+Branded as **CFA Forge**. Accounts are required when Supabase is configured. Progress, attempts, and custom questions are stored in your cloud database.
 
-## Account (primary)
+## Account (required)
 
-1. Open the app → **Sign in** / **Create account** (`/login`, `/signup`)
-2. Progress + Admin question bank sync to your private Supabase rows
+1. Open the app → **Sign in** / **Create account**
+2. Progress + Admin question bank sync to private Supabase rows (`user_progress`, `custom_question_bank`)
 3. Avatar menu → Account & settings / Sign out
 
 Set Auth redirect URLs in Supabase to include your Vercel domain (e.g. `https://cfa-workspace-rho.vercel.app/**`).
 
 ## Optional live curriculum
 
-Settings → **Optional · Cloud curriculum** — separate from your Forge account.
+Settings → **Optional · Cloud curriculum** — external content overlay. Separate from your Forge cloud account.
 
 ## Run
 
@@ -21,3 +21,5 @@ cd cfa-workspace
 npm install
 npm run dev
 ```
+
+Requires `VITE_SUPABASE_URL` + `VITE_SUPABASE_ANON_KEY` (publishable / anon key only).

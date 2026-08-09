@@ -5,7 +5,6 @@ import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
 import { useLiveData } from '../lib/rmatom/LiveDataContext';
 import { setSidebarCollapsed, totals, updateProfileDraft } from '../lib/progress';
-import { setOfflineBrowse } from '../pages/Login';
 
 const MAIN_NAV = [
   { to: '/', label: 'Home', end: true },
@@ -31,30 +30,23 @@ const AI_NAV = [
   { to: '/tutor', label: 'AI Tutor' },
 ] as const;
 
-function syncLabel(
-  status: string,
-  backend: string,
-  authed: boolean,
-  live: boolean,
-  cloudUser: string | null,
-) {
-  if (authed && status === 'synced') return 'Synced to your account';
-  if (authed && status === 'syncing') return 'Syncing account…';
-  if (!authed && backend === 'supabase') return 'Browsing offline · sign in to sync';
+function syncLabel(status: string, backend: string, authed: boolean, live: boolean, cloudUser: string | null) {
+  if (authed && status === 'synced') return 'Cloud account synced';
+  if (authed && status === 'syncing') return 'Syncing to database…';
+  if (authed && status === 'error') return 'Database sync failed';
+  if (authed) return 'Connected to your account';
   if (live && cloudUser) return `${BRAND.cloudLabel} · ${cloudUser}`;
   if (live) return `${BRAND.cloudLabel} connected`;
-  if (status === 'synced') return backend === 'supabase' ? 'Synced' : 'Saved to disk DB';
-  if (status === 'syncing') return 'Saving…';
-  if (status === 'offline') return 'Offline / browser only';
-  if (status === 'local-only') return 'Browser only';
+  if (status === 'synced') return backend === 'supabase' ? 'Cloud synced' : 'Database saved';
+  if (status === 'syncing') return 'Syncing…';
   if (status === 'error') return 'Sync failed';
-  return 'Progress saved locally';
+  return 'Saving…';
 }
 
 function accountLabel(userEmail: string | undefined, userName: string) {
   if (userName.trim()) return userName.trim();
   if (userEmail) return userEmail.split('@')[0];
-  return 'Guest';
+  return 'Account';
 }
 
 export function Layout() {
@@ -84,7 +76,10 @@ export function Layout() {
     const metaName = String(user.user_metadata?.display_name || '').trim();
     const emailName = user.email?.split('@')[0] || '';
     const nextName = metaName || emailName;
-    if (nextName && (!progress.userName || progress.userName === 'Dipak' || progress.userName === 'Learner')) {
+    if (
+      nextName &&
+      (!progress.userName || progress.userName === 'Dipak' || progress.userName === 'Learner')
+    ) {
       setProgress(updateProfileDraft({ userName: nextName }));
     }
     void syncNow();
@@ -105,7 +100,6 @@ export function Layout() {
 
   async function onSignOut() {
     setMenuOpen(false);
-    setOfflineBrowse(false);
     await signOut();
     navigate('/login', { replace: true });
   }
@@ -172,7 +166,7 @@ export function Layout() {
           <div className="sidebar-account">
             <div className="sidebar-account-name">{display}</div>
             <div className="sidebar-account-email">
-              {user?.email || (configured ? 'Not signed in' : 'Local mode')}
+              {user?.email || (configured ? 'Account required' : 'Local mode')}
             </div>
           </div>
         )}
@@ -215,42 +209,24 @@ export function Layout() {
                 <div className="account-dropdown" role="menu">
                   <div className="account-dropdown-head">
                     <strong>{display}</strong>
-                    <div className="muted">{user?.email || 'Offline browse'}</div>
+                    <div className="muted">{user?.email || 'Signed in'}</div>
                   </div>
                   <NavLink to="/settings" role="menuitem" onClick={() => setMenuOpen(false)}>
                     Account &amp; settings
                   </NavLink>
-                  {user ? (
-                    <button type="button" role="menuitem" onClick={() => void onSignOut()}>
-                      Sign out
-                    </button>
-                  ) : (
-                    <NavLink to="/login" role="menuitem" onClick={() => setMenuOpen(false)}>
-                      Sign in
-                    </NavLink>
-                  )}
+                  <button type="button" role="menuitem" onClick={() => void onSignOut()}>
+                    Sign out
+                  </button>
                 </div>
               )}
             </div>
           </div>
         </header>
 
-        {!user && configured && (
-          <div className="persist-banner auth-nudge" role="status">
-            <div>
-              <strong>Browsing offline</strong>
-              <div className="muted">Sign in to sync progress and custom questions to your account.</div>
-            </div>
-            <NavLink to="/login" className="btn btn-primary btn-sm">
-              Sign in
-            </NavLink>
-          </div>
-        )}
-
         {saveError && (
           <div className="persist-banner" role="alert">
             <div>
-              <strong>Couldn’t save</strong>
+              <strong>Couldn’t sync to database</strong>
               <div className="muted">{saveError}</div>
             </div>
             <button type="button" className="btn btn-ghost btn-sm" onClick={clearSaveError}>

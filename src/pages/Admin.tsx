@@ -207,9 +207,9 @@ export function Admin() {
         <div className="page-kicker">Content</div>
         <h1 className="page-title">Question admin</h1>
         <p className="page-sub">
-          Add or update chapterwise MCQs. Changes write to the durable database (
-          {backend === 'supabase' ? 'Supabase custom_question_bank' : 'data/custom-questions.json'}
-          ), not browser storage. Form edit or paste JSON.
+          Add or update chapterwise MCQs. Changes write to your cloud database (
+          {backend === 'supabase' ? 'custom_question_bank' : 'local database'}
+          ). Form edit or paste JSON — everything is persisted per account.
         </p>
       </div>
 

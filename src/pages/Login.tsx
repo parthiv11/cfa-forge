@@ -5,25 +5,6 @@ import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
 import { updateProfileDraft } from '../lib/progress';
 
-const OFFLINE_KEY = 'cfa-forge-offline-ok';
-
-export function allowOfflineBrowse() {
-  try {
-    return sessionStorage.getItem(OFFLINE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function setOfflineBrowse(on: boolean) {
-  try {
-    if (on) sessionStorage.setItem(OFFLINE_KEY, '1');
-    else sessionStorage.removeItem(OFFLINE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
-
 function displayNameFromEmail(email: string) {
   const local = email.split('@')[0] || 'Learner';
   return local
@@ -40,7 +21,9 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const mode = params.get('mode') === 'signup' || location.pathname.endsWith('/signup') ? 'signup' : 'login';
 
-  const [name, setName] = useState(progress.userName || '');
+  const [name, setName] = useState(
+    progress.userName && progress.userName !== 'Dipak' ? progress.userName : '',
+  );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,11 +32,15 @@ export function LoginPage() {
 
   useEffect(() => {
     document.title = documentTitle(mode === 'signup' ? 'Create account' : 'Sign in');
+    try {
+      sessionStorage.removeItem('cfa-forge-offline-ok');
+    } catch {
+      /* ignore */
+    }
   }, [mode]);
 
   useEffect(() => {
     if (!loading && user) {
-      setOfflineBrowse(false);
       const from = (location.state as { from?: string } | null)?.from || '/';
       navigate(from, { replace: true });
     }
@@ -81,7 +68,6 @@ export function LoginPage() {
           return;
         }
         setProgress(updateProfileDraft({ userName: display }));
-        // Some projects require email confirm — try sign-in anyway
         const login = await signIn(email.trim(), password);
         if (login.error) {
           setInfo('Account created. Confirm your email if required, then sign in.');
@@ -95,19 +81,12 @@ export function LoginPage() {
           setError(r.error);
           return;
         }
-        const meta = undefined; // refreshed via auth listener
-        void meta;
         await syncNow();
         navigate((location.state as { from?: string } | null)?.from || '/', { replace: true });
       }
     } finally {
       setBusy(false);
     }
-  }
-
-  function continueOffline() {
-    setOfflineBrowse(true);
-    navigate('/', { replace: true });
   }
 
   return (
@@ -124,8 +103,8 @@ export function LoginPage() {
         <h1 className="auth-title">{mode === 'signup' ? 'Create your account' : 'Welcome back'}</h1>
         <p className="auth-sub">
           {mode === 'signup'
-            ? 'Save progress, custom questions, and study history to your cloud account.'
-            : 'Sign in to sync progress and continue where you left off.'}
+            ? 'Your progress, practice history, and question bank are stored securely in the cloud.'
+            : 'Sign in to access your cloud workspace — progress and content sync to your account database.'}
         </p>
 
         <form className="auth-form" onSubmit={(e) => void onSubmit(e)}>
@@ -191,15 +170,11 @@ export function LoginPage() {
             </>
           )}
         </p>
-
-        <button type="button" className="auth-offline" onClick={continueOffline}>
-          Continue without account
-        </button>
       </div>
       <div className="auth-aside" aria-hidden>
         <div className="auth-aside-copy">
-          <div className="auth-aside-kicker">CFA Level I</div>
-          <p>Mocks, chapterwise practice, and performance — synced to your account.</p>
+          <div className="auth-aside-kicker">Cloud workspace</div>
+          <p>Mocks, chapterwise practice, and performance — persisted to your account database.</p>
         </div>
       </div>
     </div>

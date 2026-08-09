@@ -63,13 +63,13 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
           setSyncUpdatedAt(result.updatedAt || state.updatedAt);
           setSaveError(null);
         } else if (result.needsAuth) {
-          setSyncStatus('offline');
-          setSaveError(null);
+          setSyncStatus('error');
+          setSaveError(result.error || 'Sign in required to sync to the database');
         } else if (!isSupabaseConfigured() && result.backend === 'disk') {
           setSyncStatus('local-only');
         } else {
           setSyncStatus('error');
-          setSaveError(result.error || 'Cloud sync failed');
+          setSaveError(result.error || 'Database sync failed');
         }
       })();
     }, 350);
@@ -115,14 +115,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     setSyncBackend(remote.backend);
     if (!remote.ok) {
       if (remote.needsAuth) {
-        setSyncStatus('offline');
-        setSaveError(remote.error || 'Sign in to sync');
+        setSyncStatus('error');
+        setSaveError(remote.error || 'Sign in required to use the cloud database');
       } else if (!isSupabaseConfigured()) {
         setSyncStatus('local-only');
         setSaveError(null);
       } else {
-        setSyncStatus('offline');
-        setSaveError(remote.error || 'Cloud unavailable');
+        setSyncStatus('error');
+        setSaveError(remote.error || 'Database unavailable');
       }
       return;
     }
@@ -154,11 +154,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       setSyncBackend(remote.backend);
       if (!remote.ok) {
         if (remote.needsAuth) {
-          setSyncStatus('offline');
+          setSyncStatus('error');
         } else if (!isSupabaseConfigured()) {
           setSyncStatus('local-only');
         } else {
-          setSyncStatus('offline');
+          setSyncStatus('error');
         }
         return;
       }

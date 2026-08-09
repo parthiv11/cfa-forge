@@ -26,7 +26,7 @@ export type SaveResult = { ok: true } | { ok: false; error: string };
 const defaultState = (): ProgressState => ({
   version: PROGRESS_VERSION,
   updatedAt: new Date().toISOString(),
-  userName: 'Dipak',
+  userName: 'Learner',
   examDate: '2027-02-01',
   streak: 0,
   lastStudyDate: null,

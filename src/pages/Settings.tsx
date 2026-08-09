@@ -14,7 +14,6 @@ import {
 import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
 import { useLiveData } from '../lib/rmatom/LiveDataContext';
-import { setOfflineBrowse } from './Login';
 
 export function Settings() {
   const { progress, setProgress, syncStatus, syncUpdatedAt, syncBackend, syncNow } = useProgress();
@@ -56,7 +55,7 @@ export function Settings() {
       setProgress(next);
       await syncNow();
       setImportMsg(
-        `Imported ${next.attempts.length} attempts · restored and synced to ${syncBackend === 'supabase' ? 'Supabase' : 'disk'}.`,
+        `Imported ${next.attempts.length} attempts · restored and synced to your cloud database.`,
       );
     } catch {
       setImportMsg('Import failed — choose a valid CFA Forge backup JSON file.');
@@ -90,7 +89,7 @@ export function Settings() {
               Signed in as <strong>{user.email}</strong>
             </p>
             <p className="muted">
-              Progress and custom questions sync to your private cloud row
+              Progress, attempts, and custom questions sync to your private cloud database
               {syncStatus === 'synced' ? ' · currently synced' : ''}.
               {syncUpdatedAt ? ` Last sync ${new Date(syncUpdatedAt).toLocaleString()}.` : ''}
             </p>
@@ -103,7 +102,6 @@ export function Settings() {
                 className="btn btn-ghost"
                 onClick={() =>
                   void signOut().then(() => {
-                    setOfflineBrowse(false);
                     setAuthMsg('Signed out');
                     navigate('/login', { replace: true });
                   })
@@ -251,13 +249,8 @@ export function Settings() {
         <h3 className="card-title">Question bank</h3>
         <p className="muted" style={{ margin: 0 }}>
           {bank.total} MCQs available ({bank.seeded} seeded · {bank.custom} custom in DB) across 10
-          subjects. Manage custom chapterwise items in Admin — stored in{' '}
-          {syncBackend === 'supabase' ? (
-            <code>custom_question_bank</code>
-          ) : (
-            <code>data/custom-questions.json</code>
-          )}
-          , not localStorage.
+          subjects. Custom items live in your cloud database (
+          <code>custom_question_bank</code>), not the browser.
         </p>
         <label className="config-label" style={{ marginTop: 12 }}>
           <input
@@ -282,26 +275,24 @@ export function Settings() {
         <p className="muted" style={{ margin: 0 }}>
           {syncBackend === 'supabase' ? (
             <>
-              Progress is written to the browser <strong>and</strong> Supabase (
-              <code>user_progress</code>). Survives clearing site data and works on Vercel.
+              Progress is stored in your cloud database (<code>user_progress</code>). Browser cache is
+              only used for snappy loads — the database is the source of truth when you are signed in.
             </>
           ) : (
             <>
-              Progress is written to the browser <strong>and</strong> (in local dev){' '}
-              <code>data/progress.json</code>. For Vercel, set{' '}
-              <code>VITE_SUPABASE_URL</code> + <code>VITE_SUPABASE_ANON_KEY</code> (see{' '}
-              <code>.env.example</code>).
+              Local development database: <code>data/progress.json</code>. Production uses Supabase —
+              set <code>VITE_SUPABASE_URL</code> + <code>VITE_SUPABASE_ANON_KEY</code>.
             </>
           )}{' '}
           Export a JSON backup for other machines.
         </p>
         <p className="muted" style={{ margin: '8px 0 0' }}>
-          Sync: <strong>{syncStatus}</strong> · backend <strong>{syncBackend}</strong>
+          Sync: <strong>{syncStatus}</strong> · database <strong>{syncBackend}</strong>
           {syncUpdatedAt ? ` · last write ${new Date(syncUpdatedAt).toLocaleString()}` : ''}
         </p>
         <div style={{ display: 'flex', gap: 8, marginTop: 14, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-primary" onClick={() => void syncNow()}>
-            Sync to {syncBackend === 'supabase' ? 'Supabase' : 'disk'}
+            Sync to database
           </button>
           <button type="button" className="btn btn-ghost" onClick={downloadBackup}>
             Export backup JSON
