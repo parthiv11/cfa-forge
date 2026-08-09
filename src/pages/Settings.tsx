@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { BRAND } from '../lib/brand';
 import { DEFAULT_PRACTICE_CONFIG, clampInt } from '../lib/config';
 import { questionBankStats } from '../data/questions';
@@ -14,17 +14,17 @@ import {
 import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
 import { useLiveData } from '../lib/rmatom/LiveDataContext';
+import { setOfflineBrowse } from './Login';
 
 export function Settings() {
   const { progress, setProgress, syncStatus, syncUpdatedAt, syncBackend, syncNow } = useProgress();
-  const { configured, user, loading: authLoading, signIn, signUp, signOut } = useAuth();
+  const { configured, user, loading: authLoading, signOut } = useAuth();
   const live = useLiveData();
+  const navigate = useNavigate();
   const cfg = progress.practiceConfig;
   const bank = questionBankStats();
   const fileRef = useRef<HTMLInputElement>(null);
   const [importMsg, setImportMsg] = useState<string | null>(null);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
   const [authMsg, setAuthMsg] = useState<string | null>(null);
   const [cloudEmail, setCloudEmail] = useState('');
   const [cloudPassword, setCloudPassword] = useState('');
@@ -66,200 +66,65 @@ export function Settings() {
   return (
     <div className="page">
       <div className="page-hero">
-        <div className="page-kicker">Preferences</div>
+        <div className="page-kicker">Account</div>
         <h1 className="page-title">Settings</h1>
         <p className="page-sub">
-          {BRAND.name} preferences, {BRAND.cloudLabel} login, progress backups, and practice defaults.
+          Your {BRAND.name} account, profile, practice defaults, and optional live curriculum.
         </p>
       </div>
 
       <div className="card config-card" style={{ marginBottom: 16 }}>
-        <h3 className="card-title">{BRAND.cloudLabel}</h3>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Connect your study account to load live subjects, mocks, videos, analytics, and AI inside{' '}
-          {BRAND.name}. Branding stays white-labeled — only your curriculum data is synced.
-        </p>
-        {live.liveEnabled && live.user ? (
-          <div>
-            <p>
-              Connected as <strong>{live.user.name}</strong> ({live.user.email})
-            </p>
-            <p className="muted">
-              Level {live.level} · exam {live.examSlug} · {live.subjects.length} subjects ·{' '}
-              {live.videos.length} videos loaded
-            </p>
-            <div className="config-row" style={{ marginTop: 10 }}>
-              <label className="config-label" htmlFor="cfa-level">
-                CFA level
-              </label>
-              <select
-                id="cfa-level"
-                className="config-input"
-                value={live.level}
-                onChange={(e) => live.setLevel(Number(e.target.value))}
-              >
-                <option value={1}>Level 1</option>
-                <option value={2}>Level 2</option>
-                <option value={3}>Level 3</option>
-              </select>
-            </div>
-            <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
-              <button type="button" className="btn btn-ghost" onClick={() => void live.refresh()}>
-                Refresh data
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => void live.signOut().then(() => setCloudMsg('Disconnected'))}
-              >
-                Disconnect
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <div className="config-row">
-              <label className="config-label" htmlFor="cloud-email">
-                Email
-              </label>
-              <input
-                id="cloud-email"
-                className="config-input"
-                type="email"
-                value={cloudEmail}
-                onChange={(e) => setCloudEmail(e.target.value)}
-                autoComplete="username"
-              />
-            </div>
-            <div className="config-row">
-              <label className="config-label" htmlFor="cloud-pass">
-                Password
-              </label>
-              <input
-                id="cloud-pass"
-                className="config-input"
-                type="password"
-                value={cloudPassword}
-                onChange={(e) => setCloudPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() =>
-                void live.signIn(cloudEmail, cloudPassword).then((r) =>
-                  setCloudMsg(r.error || `Connected to ${BRAND.cloudLabel}`),
-                )
-              }
-            >
-              Connect account
-            </button>
-            <details style={{ marginTop: 14 }}>
-              <summary className="muted">Advanced: paste access token</summary>
-              <textarea
-                className="config-input"
-                style={{ width: '100%', minHeight: 70, marginTop: 8 }}
-                value={cloudToken}
-                onChange={(e) => setCloudToken(e.target.value)}
-                placeholder="Bearer JWT from your study session"
-              />
-              <button
-                type="button"
-                className="btn btn-ghost"
-                style={{ marginTop: 8 }}
-                onClick={() =>
-                  void live.signInWithToken(cloudToken).then((r) =>
-                    setCloudMsg(r.error || 'Token accepted'),
-                  )
-                }
-              >
-                Use token
-              </button>
-            </details>
-          </div>
-        )}
-        {live.connecting && <p className="muted">Loading curriculum…</p>}
-        {live.error && <p className="muted">{live.error}</p>}
-        {cloudMsg && <p className="muted">{cloudMsg}</p>}
-      </div>
-
-      <div className="card config-card" style={{ marginBottom: 16 }}>
-        <h3 className="card-title">Account (Supabase Auth)</h3>
+        <h3 className="card-title">Your account</h3>
         {!configured ? (
-          <p className="muted">
-            Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>, then run{' '}
-            <code>supabase/schema.sql</code> in the SQL editor.
+          <p className="muted" style={{ marginTop: 0 }}>
+            Set <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to enable cloud
+            accounts.
           </p>
         ) : authLoading ? (
-          <p className="muted">Checking session…</p>
+          <p className="muted" style={{ marginTop: 0 }}>
+            Checking session…
+          </p>
         ) : user ? (
           <div>
-            <p>
+            <p style={{ marginTop: 0 }}>
               Signed in as <strong>{user.email}</strong>
             </p>
-            <p className="muted">Progress row id = your user id (RLS).</p>
-            <button
-              type="button"
-              className="btn btn-ghost"
-              style={{ marginTop: 8 }}
-              onClick={() => void signOut().then(() => setAuthMsg('Signed out'))}
-            >
-              Sign out
-            </button>
-          </div>
-        ) : (
-          <div className="config-card">
-            <div className="config-row">
-              <label className="config-label" htmlFor="auth-email">
-                Email
-              </label>
-              <input
-                id="auth-email"
-                className="config-input"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
-            </div>
-            <div className="config-row">
-              <label className="config-label" htmlFor="auth-pass">
-                Password
-              </label>
-              <input
-                id="auth-pass"
-                className="config-input"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-              />
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <p className="muted">
+              Progress and custom questions sync to your private cloud row
+              {syncStatus === 'synced' ? ' · currently synced' : ''}.
+              {syncUpdatedAt ? ` Last sync ${new Date(syncUpdatedAt).toLocaleString()}.` : ''}
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+              <button type="button" className="btn btn-ghost" onClick={() => void syncNow()}>
+                Sync now
+              </button>
               <button
                 type="button"
-                className="btn btn-primary"
+                className="btn btn-ghost"
                 onClick={() =>
-                  void signIn(email, password).then(async (r) => {
-                    setAuthMsg(r.error || 'Signed in');
-                    if (!r.error) await syncNow();
+                  void signOut().then(() => {
+                    setOfflineBrowse(false);
+                    setAuthMsg('Signed out');
+                    navigate('/login', { replace: true });
                   })
                 }
               >
+                Sign out
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div>
+            <p className="muted" style={{ marginTop: 0 }}>
+              Sign in to sync progress and Admin questions across devices.
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link to="/login" className="btn btn-primary">
                 Sign in
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() =>
-                  void signUp(email, password, progress.userName).then((r) =>
-                    setAuthMsg(r.error || 'Check email to confirm (if enabled), then sign in.'),
-                  )
-                }
-              >
+              </Link>
+              <Link to="/signup" className="btn btn-ghost">
                 Create account
-              </button>
+              </Link>
             </div>
           </div>
         )}
@@ -472,6 +337,120 @@ export function Settings() {
             {importMsg}
           </p>
         )}
+      </div>
+
+      <div className="card config-card" style={{ marginTop: 16 }}>
+        <details>
+          <summary className="card-title" style={{ cursor: 'pointer' }}>
+            Optional · {BRAND.cloudLabel}
+          </summary>
+          <p className="muted">
+            Advanced: connect an external live curriculum for subjects, mocks, videos, and AI. Your
+            primary {BRAND.name} account above is separate and required for progress sync.
+          </p>
+          {live.liveEnabled && live.user ? (
+            <div>
+              <p>
+                Connected as <strong>{live.user.name}</strong> ({live.user.email})
+              </p>
+              <p className="muted">
+                Level {live.level} · {live.subjects.length} subjects · {live.videos.length} videos
+              </p>
+              <div className="config-row" style={{ marginTop: 10 }}>
+                <label className="config-label" htmlFor="cfa-level">
+                  CFA level
+                </label>
+                <select
+                  id="cfa-level"
+                  className="config-input"
+                  value={live.level}
+                  onChange={(e) => live.setLevel(Number(e.target.value))}
+                >
+                  <option value={1}>Level 1</option>
+                  <option value={2}>Level 2</option>
+                  <option value={3}>Level 3</option>
+                </select>
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-ghost" onClick={() => void live.refresh()}>
+                  Refresh data
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => void live.signOut().then(() => setCloudMsg('Disconnected'))}
+                >
+                  Disconnect
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div>
+              <div className="config-row">
+                <label className="config-label" htmlFor="cloud-email">
+                  Email
+                </label>
+                <input
+                  id="cloud-email"
+                  className="config-input"
+                  type="email"
+                  value={cloudEmail}
+                  onChange={(e) => setCloudEmail(e.target.value)}
+                  autoComplete="username"
+                />
+              </div>
+              <div className="config-row">
+                <label className="config-label" htmlFor="cloud-pass">
+                  Password
+                </label>
+                <input
+                  id="cloud-pass"
+                  className="config-input"
+                  type="password"
+                  value={cloudPassword}
+                  onChange={(e) => setCloudPassword(e.target.value)}
+                  autoComplete="current-password"
+                />
+              </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() =>
+                  void live.signIn(cloudEmail, cloudPassword).then((r) =>
+                    setCloudMsg(r.error || `Connected to ${BRAND.cloudLabel}`),
+                  )
+                }
+              >
+                Connect
+              </button>
+              <details style={{ marginTop: 14 }}>
+                <summary className="muted">Paste access token</summary>
+                <textarea
+                  className="config-input"
+                  style={{ width: '100%', minHeight: 70, marginTop: 8 }}
+                  value={cloudToken}
+                  onChange={(e) => setCloudToken(e.target.value)}
+                  placeholder="Bearer JWT"
+                />
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ marginTop: 8 }}
+                  onClick={() =>
+                    void live.signInWithToken(cloudToken).then((r) =>
+                      setCloudMsg(r.error || 'Token accepted'),
+                    )
+                  }
+                >
+                  Use token
+                </button>
+              </details>
+            </div>
+          )}
+          {live.connecting && <p className="muted">Loading curriculum…</p>}
+          {live.error && <p className="muted">{live.error}</p>}
+          {cloudMsg && <p className="muted">{cloudMsg}</p>}
+        </details>
       </div>
     </div>
   );

@@ -1,26 +1,18 @@
 # CFA Forge — white-label CFA study workspace
 
-Branded as **CFA Forge** (configurable via env). Optional **Cloud curriculum** login loads live subjects, mocks, videos, analytics, and AI — upstream provider names stay out of the UI.
+Branded as **CFA Forge** (configurable via env). Sign in with email/password (Supabase) to sync progress and custom questions. Optional **Cloud curriculum** login loads live subjects, mocks, videos, analytics, and AI.
 
-## Connect live data
+## Account (primary)
 
-1. Open **Settings → Cloud curriculum**
-2. Sign in with email/password **or** paste an access token
-3. Practice / Mocks / Videos / Performance / Search / Tutor / Knowledge Graph use live APIs when connected
+1. Open the app → **Sign in** / **Create account** (`/login`, `/signup`)
+2. Progress + Admin question bank sync to your private Supabase rows
+3. Avatar menu → Account & settings / Sign out
 
-```bash
-# optional branding
-VITE_BRAND_NAME=CFA Forge
-VITE_BRAND_SHORT=Forge
-VITE_BRAND_TAGLINE=CFA Workspace
-VITE_CLOUD_LABEL=Cloud curriculum
-# prefer Settings UI — do not commit tokens
-# VITE_RMATOM_TOKEN=
-```
+Set Auth redirect URLs in Supabase to include your Vercel domain (e.g. `https://cfa-workspace-rho.vercel.app/**`).
 
-## Local fallback
+## Optional live curriculum
 
-Without cloud login, the seeded MCQ bank and local analytics still work. Supabase Auth remains for progress sync.
+Settings → **Optional · Cloud curriculum** — separate from your Forge account.
 
 ## Run
 

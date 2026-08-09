@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
 import {
   clearActiveSession,
@@ -23,8 +24,14 @@ function streakCells(studyMinutesByDay: Record<string, number>) {
 }
 
 export function Dashboard() {
-  const { progress, setProgress } = useProgress();
+  const { progress, setProgress, syncStatus } = useProgress();
+  const { user } = useAuth();
   const navigate = useNavigate();
+  const welcomeName =
+    progress.userName?.trim() ||
+    String(user?.user_metadata?.display_name || '').trim() ||
+    user?.email?.split('@')[0] ||
+    'Learner';
   const daysLeft = daysUntilExam(progress.examDate);
   const { questionsSolved, accuracy } = totals(progress);
   const week = weeklyHours(progress);
@@ -86,8 +93,12 @@ export function Dashboard() {
 
       <div className="welcome-row">
         <div>
-          <h1>Welcome back, {progress.userName}</h1>
-          <p className="muted">CFA — Level 1 · keep the streak alive.</p>
+          <h1>Welcome back, {welcomeName}</h1>
+          <p className="muted">
+            CFA — Level 1
+            {user?.email ? ` · ${user.email}` : ''}
+            {user && syncStatus === 'synced' ? ' · synced' : ''}
+          </p>
         </div>
         <div className="stat-row">
           <div className="stat">
@@ -111,10 +122,10 @@ export function Dashboard() {
             <div>
               <span className="badge">{examLabel}</span>
               <h2 className="profile-name" style={{ marginTop: 10 }}>
-                {progress.userName}
+                {welcomeName}
               </h2>
               <p className="muted" style={{ color: '#a8a39a', margin: '4px 0 0' }}>
-                CFA — Level 1
+                CFA — Level 1{user ? ' · account synced' : ''}
               </p>
               <div className="streak-row">
                 <div>

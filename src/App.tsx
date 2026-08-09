@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Layout } from './components/Layout';
+import { RequireAuth } from './components/RequireAuth';
 import { AuthProvider } from './lib/AuthContext';
 import { CustomBankProvider } from './lib/CustomBankContext';
 import { ProgressProvider } from './lib/ProgressContext';
@@ -8,6 +9,7 @@ import { Admin } from './pages/Admin';
 import { Dashboard } from './pages/Dashboard';
 import { Flashcards } from './pages/Flashcards';
 import { KnowledgeGraph } from './pages/KnowledgeGraph';
+import { LoginPage } from './pages/Login';
 import { Mocks } from './pages/Mocks';
 import { Performance } from './pages/Performance';
 import { Practice } from './pages/Practice';
@@ -29,25 +31,29 @@ export default function App() {
           <CustomBankProvider>
             <BrowserRouter>
               <Routes>
-                <Route element={<Layout />}>
-                  <Route index element={<Dashboard />} />
-                  <Route path="mocks" element={<Mocks />} />
-                  <Route path="practice" element={<Practice />} />
-                  <Route path="performance" element={<Performance />} />
-                  <Route path="settings" element={<Settings />} />
-                  <Route path="admin" element={<Admin />} />
-                  <Route path="session/:id" element={<Session />} />
-                  <Route path="results/:id" element={<Results />} />
-                  <Route path="search" element={<SearchPage />} />
-                  <Route path="workspace" element={<Workspace />} />
-                  <Route path="study-plan" element={<StudyPlan />} />
-                  <Route path="videos" element={<Videos />} />
-                  <Route path="flashcards" element={<Flashcards />} />
-                  <Route path="summary" element={<SummaryPage />} />
-                  <Route path="revision" element={<RevisionPage />} />
-                  <Route path="knowledge-graph" element={<KnowledgeGraph />} />
-                  <Route path="tutor" element={<Tutor />} />
-                  <Route path="*" element={<Navigate to="/" replace />} />
+                <Route path="login" element={<LoginPage />} />
+                <Route path="signup" element={<LoginPage />} />
+                <Route element={<RequireAuth />}>
+                  <Route element={<Layout />}>
+                    <Route index element={<Dashboard />} />
+                    <Route path="mocks" element={<Mocks />} />
+                    <Route path="practice" element={<Practice />} />
+                    <Route path="performance" element={<Performance />} />
+                    <Route path="settings" element={<Settings />} />
+                    <Route path="admin" element={<Admin />} />
+                    <Route path="session/:id" element={<Session />} />
+                    <Route path="results/:id" element={<Results />} />
+                    <Route path="search" element={<SearchPage />} />
+                    <Route path="workspace" element={<Workspace />} />
+                    <Route path="study-plan" element={<StudyPlan />} />
+                    <Route path="videos" element={<Videos />} />
+                    <Route path="flashcards" element={<Flashcards />} />
+                    <Route path="summary" element={<SummaryPage />} />
+                    <Route path="revision" element={<RevisionPage />} />
+                    <Route path="knowledge-graph" element={<KnowledgeGraph />} />
+                    <Route path="tutor" element={<Tutor />} />
+                    <Route path="*" element={<Navigate to="/" replace />} />
+                  </Route>
                 </Route>
               </Routes>
             </BrowserRouter>

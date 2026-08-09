@@ -1,10 +1,11 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
 import { BRAND, documentTitle } from '../lib/brand';
 import { useAuth } from '../lib/AuthContext';
 import { useProgress } from '../lib/ProgressContext';
 import { useLiveData } from '../lib/rmatom/LiveDataContext';
-import { setSidebarCollapsed, totals } from '../lib/progress';
+import { setSidebarCollapsed, totals, updateProfileDraft } from '../lib/progress';
+import { setOfflineBrowse } from '../pages/Login';
 
 const MAIN_NAV = [
   { to: '/', label: 'Home', end: true },
@@ -37,35 +38,76 @@ function syncLabel(
   live: boolean,
   cloudUser: string | null,
 ) {
+  if (authed && status === 'synced') return 'Synced to your account';
+  if (authed && status === 'syncing') return 'Syncing account…';
+  if (!authed && backend === 'supabase') return 'Browsing offline · sign in to sync';
   if (live && cloudUser) return `${BRAND.cloudLabel} · ${cloudUser}`;
   if (live) return `${BRAND.cloudLabel} connected`;
-  const cloud = backend === 'supabase';
-  if (cloud && !authed && status !== 'synced') return 'Sign in to sync cloud';
-  if (status === 'synced') return cloud ? 'Synced to Supabase' : 'Saved to disk DB';
-  if (status === 'syncing') return cloud ? 'Syncing…' : 'Saving…';
+  if (status === 'synced') return backend === 'supabase' ? 'Synced' : 'Saved to disk DB';
+  if (status === 'syncing') return 'Saving…';
   if (status === 'offline') return 'Offline / browser only';
   if (status === 'local-only') return 'Browser only';
   if (status === 'error') return 'Sync failed';
   return 'Progress saved locally';
 }
 
+function accountLabel(userEmail: string | undefined, userName: string) {
+  if (userName.trim()) return userName.trim();
+  if (userEmail) return userEmail.split('@')[0];
+  return 'Guest';
+}
+
 export function Layout() {
-  const { progress, setDark, setProgress, saveError, clearSaveError, syncStatus, syncBackend } =
+  const { progress, setDark, setProgress, saveError, clearSaveError, syncStatus, syncBackend, syncNow } =
     useProgress();
-  const { user } = useAuth();
+  const { user, configured, signOut } = useAuth();
   const live = useLiveData();
+  const navigate = useNavigate();
   const { points } = totals(progress);
-  const initial = (progress.userName.trim()[0] || live.user?.name?.[0] || 'U').toUpperCase();
+  const display = accountLabel(
+    user?.email,
+    progress.userName || String(user?.user_metadata?.display_name || ''),
+  );
+  const initial = (display[0] || 'U').toUpperCase();
   const location = useLocation();
   const collapsed = progress.sidebarCollapsed;
   const inSession = location.pathname.startsWith('/session/');
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     document.title = documentTitle();
   }, []);
 
+  useEffect(() => {
+    if (!user) return;
+    const metaName = String(user.user_metadata?.display_name || '').trim();
+    const emailName = user.email?.split('@')[0] || '';
+    const nextName = metaName || emailName;
+    if (nextName && (!progress.userName || progress.userName === 'Dipak' || progress.userName === 'Learner')) {
+      setProgress(updateProfileDraft({ userName: nextName }));
+    }
+    void syncNow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  useEffect(() => {
+    function onDoc(e: MouseEvent) {
+      if (!menuRef.current?.contains(e.target as Node)) setMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onDoc);
+    return () => document.removeEventListener('mousedown', onDoc);
+  }, []);
+
   function toggleSidebar() {
     setProgress(setSidebarCollapsed(!collapsed));
+  }
+
+  async function onSignOut() {
+    setMenuOpen(false);
+    setOfflineBrowse(false);
+    await signOut();
+    navigate('/login', { replace: true });
   }
 
   return (
@@ -125,6 +167,15 @@ export function Layout() {
             ))}
           </details>
         )}
+
+        {!collapsed && (
+          <div className="sidebar-account">
+            <div className="sidebar-account-name">{display}</div>
+            <div className="sidebar-account-email">
+              {user?.email || (configured ? 'Not signed in' : 'Local mode')}
+            </div>
+          </div>
+        )}
       </aside>
 
       <div className="main-column">
@@ -149,11 +200,52 @@ export function Layout() {
             >
               {progress.dark ? '☀' : '☾'}
             </button>
-            <NavLink to="/settings" className="avatar" title="Open settings" aria-label="Open settings">
-              {initial}
-            </NavLink>
+            <div className="account-menu" ref={menuRef}>
+              <button
+                type="button"
+                className="avatar account-chip"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                title={user?.email || 'Account'}
+                onClick={() => setMenuOpen((o) => !o)}
+              >
+                {initial}
+              </button>
+              {menuOpen && (
+                <div className="account-dropdown" role="menu">
+                  <div className="account-dropdown-head">
+                    <strong>{display}</strong>
+                    <div className="muted">{user?.email || 'Offline browse'}</div>
+                  </div>
+                  <NavLink to="/settings" role="menuitem" onClick={() => setMenuOpen(false)}>
+                    Account &amp; settings
+                  </NavLink>
+                  {user ? (
+                    <button type="button" role="menuitem" onClick={() => void onSignOut()}>
+                      Sign out
+                    </button>
+                  ) : (
+                    <NavLink to="/login" role="menuitem" onClick={() => setMenuOpen(false)}>
+                      Sign in
+                    </NavLink>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
         </header>
+
+        {!user && configured && (
+          <div className="persist-banner auth-nudge" role="status">
+            <div>
+              <strong>Browsing offline</strong>
+              <div className="muted">Sign in to sync progress and custom questions to your account.</div>
+            </div>
+            <NavLink to="/login" className="btn btn-primary btn-sm">
+              Sign in
+            </NavLink>
+          </div>
+        )}
 
         {saveError && (
           <div className="persist-banner" role="alert">
